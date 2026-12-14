@@ -1,0 +1,17 @@
+  tc 15s: eligible 43/264, clipped 0 %, pvr 36.76  kmeans8 21.04  kmeans16 21.20  kmeans32 21.52  kmeans64 21.50  kmeans256 21.52
+  tc 30s: eligible 35/264, clipped 0 %, pvr 33.52  kmeans8 21.59  kmeans16 21.68  kmeans32 21.91  kmeans64 22.02  kmeans256 22.08
+  tc 45s: eligible 37/264, clipped 0 %, pvr 34.66  kmeans8 23.15  kmeans16 23.16  kmeans32 23.77  kmeans64 23.85  kmeans256 24.05
+  tc 60s: eligible 52/264, clipped 0 %, pvr 36.26  kmeans8 23.83  kmeans16 24.39  kmeans32 24.48  kmeans64 24.51  kmeans256 24.69
+  pvr       PSNR 35.30  p10 26.58
+  kmeans8   PSNR 22.40  p10 16.78  pvr - this +12.90 +- 1.38
+  kmeans16  PSNR 22.61  p10 16.34  pvr - this +12.69 +- 1.47
+  kmeans32  PSNR 22.92  p10 16.42  pvr - this +12.38 +- 1.50
+  kmeans64  PSNR 22.97  p10 16.42  pvr - this +12.33 +- 1.51
+  kmeans256 PSNR 23.09  p10 16.42  pvr - this +12.21 +- 1.53
+  {"placing": 93.75, "WA": 804, "HA": 635, "FISH": 0.0, "clipped": 0.0, "eligible": 0.1581439393939394, "move_cm_p50": 0.4416309893131256, "move_cm_p90": 1.5622387528419495, "turn_deg_p50": 4.330965280532837, "turn_deg_p90": 9.512611389160156, "N": 264, "CODE": 0, "DHALF": false, "RIG_M": 1.5, "RTT": 0.15}
+  diag pvr          dist 0.005 span  angle   5.1 deg (p90   9.4)  holes   3.7 %
+  diag kmeans8      dist 0.044 span  angle  18.3 deg (p90  28.1)  holes  21.2 %
+  diag kmeans16     dist 0.025 span  angle  18.3 deg (p90  28.2)  holes  21.3 %
+  diag kmeans32     dist 0.013 span  angle  18.5 deg (p90  28.1)  holes  21.1 %
+  diag kmeans64     dist 0.007 span  angle  18.4 deg (p90  28.2)  holes  21.1 %
+  diag kmeans256    dist 0.005 span  angle  18.4 deg (p90  28.2)  holes  21.0 %

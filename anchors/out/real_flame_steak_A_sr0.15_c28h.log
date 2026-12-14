@@ -1,0 +1,10 @@
+  tc 15s: eligible 43/264, clipped 0 %, pvr 33.17  kmeans32 21.31
+  tc 30s: eligible 35/264, clipped 0 %, pvr 31.58  kmeans32 21.19
+  tc 45s: eligible 36/264, clipped 0 %, pvr 32.50  kmeans32 22.58
+  tc 60s: eligible 51/264, clipped 0 %, pvr 32.55  kmeans32 23.74
+  pvr       PSNR 32.45  p10 27.74
+  kmeans32  PSNR 22.21  p10 16.83  pvr - this +10.25 +- 1.27
+  rates (colour, depth Mb/s, 8-frame segments): {'pvr': [0.75843, 0.422993125], 'kmeans32': [0.73991578125, 0.239761171875]}
+  {"placing": 93.75, "WA": 804, "HA": 635, "FISH": 0.0, "clipped": 0.0, "eligible": 0.15625, "move_cm_p50": 0.3981815278530121, "move_cm_p90": 1.6552758812904358, "turn_deg_p50": 4.3312366008758545, "turn_deg_p90": 10.355303764343262, "N": 264, "CODE": 28, "DHALF": true, "RIG_M": 1.5, "RTT": 0.15}
+  diag pvr          dist 0.005 span  angle   5.1 deg (p90  10.2)  holes   3.9 %
+  diag kmeans32     dist 0.013 span  angle  18.3 deg (p90  27.9)  holes  23.2 %

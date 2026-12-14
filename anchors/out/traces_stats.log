@@ -1,0 +1,5 @@
+264 traces, 22 users, 12 scenes; mean length 81 s
+head translation in 150 ms (cm): p50 3.7  p90 8.1  p99 12.3
+head rotation in 150 ms (deg): p50 4.2  p90 12.1  p99 27.4
+mean cos(walking dir, facing) +0.29 (should be > 0)
+time facing within 30 / 60 deg of the initial direction: 19 % / 40 %

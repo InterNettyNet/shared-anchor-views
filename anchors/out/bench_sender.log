@@ -1,0 +1,5 @@
+render (gsplat, colour+E[z], 804x635), batch 1: 5.13 ms per view -> 6.5 views per 33 ms frame
+render (gsplat, colour+E[z], 804x635), batch 8: 2.97 ms per view -> 11.2 views per 33 ms frame
+x265 fast: ok  101 fps for one 804x636 colour stream (incl. ffmpeg start-up) -> 3.4 real-time streams; size 0.21 Mbps
+x265 ultrafast: ok  190 fps for one 804x636 colour stream (incl. ffmpeg start-up) -> 6.3 real-time streams; size 0.15 Mbps
+nvenc hevc p4: ok  154 fps for one 804x636 colour stream (incl. ffmpeg start-up) -> 5.1 real-time streams; size 0.48 Mbps

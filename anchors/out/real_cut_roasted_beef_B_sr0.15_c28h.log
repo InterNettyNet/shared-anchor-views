@@ -1,0 +1,13 @@
+fisheye self-check: valid 99.9 %, PSNR 35.36
+  tc 15s: eligible 43/264, clipped 0 %, pvr 32.26  kmeans32 31.03  kmeans64 31.12
+  tc 30s: eligible 36/264, clipped 0 %, pvr 32.11  kmeans32 30.27  kmeans64 31.32
+  tc 45s: eligible 36/264, clipped 0 %, pvr 32.45  kmeans32 30.69  kmeans64 31.57
+  tc 60s: eligible 52/264, clipped 0 %, pvr 31.81  kmeans32 30.14  kmeans64 30.89
+  pvr       PSNR 32.16  p10 30.88
+  kmeans32  PSNR 30.53  p10 28.43  pvr - this +1.63 +- 0.31
+  kmeans64  PSNR 31.23  p10 29.93  pvr - this +0.93 +- 0.18
+  rates (colour, depth Mb/s, 8-frame segments): {'pvr': [1.3667015625, 1.6093890625], 'kmeans32': [1.4030332031250001, 1.8238169531250001], 'kmeans64': [1.404285, 1.8290009765625]}
+  {"placing": 93.75, "WA": 1086, "HA": 894, "FISH": 170.0, "clipped": 0.0, "eligible": 0.1581439393939394, "move_cm_p50": 0.37307529151439667, "move_cm_p90": 1.562237024307251, "turn_deg_p50": 4.422522306442261, "turn_deg_p90": 8.728519439697266, "N": 264, "CODE": 28, "DHALF": true, "RIG_M": 1.5, "RTT": 0.15}
+  diag pvr          dist 0.004 span  angle   5.1 deg (p90   8.5)  holes   1.0 %
+  diag kmeans32     dist 0.014 span  angle  18.1 deg (p90  27.8)  holes   1.1 %
+  diag kmeans64     dist 0.007 span  angle  18.1 deg (p90  27.9)  holes   1.0 %

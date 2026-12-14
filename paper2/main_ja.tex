@@ -1,0 +1,147 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{newtxmath}
+\usepackage{fontspec}
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\usepackage{xeCJK}
+\setCJKmainfont{Yu Mincho}[BoldFont={Yu Gothic Bold}]
+\setCJKsansfont{Yu Gothic}
+\xeCJKsetup{CJKspace=false}
+\usepackage{graphicx,amsmath,booktabs,xcolor,tikz,microtype}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={共有アンカー視点によるガウシアン・スプラッティング配信の多人数視聴：実際の頭の動きで何が変わるか}, pdfauthor={山崎 幸之助}}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\renewcommand{\figurename}{図}
+\renewcommand{\tablename}{表}
+\renewcommand{\abstractname}{概要}
+\renewcommand{\refname}{参考文献}
+\urlstyle{same}
+\newcommand{\doi}[1]{doi:~\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\newcommand{\arxiv}[1]{arXiv:~\href{https://arxiv.org/abs/#1}{\nolinkurl{#1}}}
+\input{gen/numbers.tex}
+
+\begin{document}
+\title{共有アンカー視点によるガウシアン・\\スプラッティング配信の多人数視聴：\\実際の頭の動きで何が変わるか}
+\author{\IEEEauthorblockN{山崎 幸之助}\IEEEauthorblockA{School of Game Development and Extended Reality, Asia Pacific University of Technology \& Innovation\\Kuala Lumpur, Malaysia \quad konosukemsaki@gmail.com}}
+\maketitle
+
+
+\begin{abstract}
+遠隔描画を用いれば，処理能力の低い端末でも動的な 3D ガウシアン・スプラッティングの映像を視聴できる．この方式ではサーバが視聴者ごとに視点を描画して映像として配信するため，サーバの処理量は視聴者数とともに増加する．映像は往復遅延の分だけ遅れて届くので，端末はいずれにせよ受信した映像を現在の頭部姿勢へ再投影する．したがって，その映像を当該視聴者のために描画する必要はない．そこで本研究では，視聴者が報告した頭部位置に $k$-means を適用して配置した一定数 $K$ の共有アンカー視点を，サーバが深度つきで描画する．各端末は最も近いアンカーを再投影する．Neural 3D Video の 5 場面で模擬視聴者を用いると，この方式はほとんど代償なく機能するように見える．符号化なしの場合，1024 人に対して 32 本のアンカーで，視聴者ごとの描画との差は \N{scaleGap32}\,dB であった．符号化ありの場合，64 人に対して 1 人あたり同じビットレートで \N{gapK32c28}\,dB の低下であった．ところが，\N{tUsers} 人分の実際の頭部運動の記録 \N{tN} 本を再生すると，結果は変わる．視聴者の視線方向は，場面中心を向くアンカーの方向から平均 \N{rSangA}$^\circ$ ずれている．そのためピンホールのアンカーは，着席した視聴者自身の位置に置いても 10\,dB 以上劣る．170$^\circ$ の魚眼アンカーを用いると，この低下の大部分を取り戻せる．HEVC で符号化した着席の視聴者 264 人（舞台を向くのは約 \N{rSplace} 人）では，64 本の魚眼アンカーは視聴者ごとのピンホール映像より平均で \N{cGap64}\,dB 低いが，下位 10\,\% のフレームではむしろ高い（\N{cAF64P} 対 \N{cPvPinP}\,dB）．視聴者が 1056 人の 1 場面では，32 本のアンカーで描画回数は 1/\N{nkRenX} となり，低下は \N{nkcGap32}\,dB であった．ただし，魚眼の映像はピンホールの映像の約 \N{rateFishX} 倍のビットレートを必要とし，視聴者ごとの魚眼映像はアンカーより高画質である．歩き回る視聴者では，同じ損失に抑えるためにより多くのアンカーが必要となる．以上より，共有視点はサーバの描画を端末の帯域と引き換えにする方式であり，多人数向けの方式は実際の頭部回転を用いて評価する必要がある．コード:\url{https://github.com/InterNettyNet/shared-anchor-views}
+\end{abstract}
+
+\section{はじめに}
+動的 3DGS~\cite{kerbl2023,luiten2024} は，実写場面の自由視点映像をデスクトップ GPU 上で実時間描画できる．一方，スマートフォンや単体型ヘッドセットが自ら描画できるのは小規模な場面に限られ，ガウシアン自体を配信すると毎秒数十メガビットの帯域を要する．処理能力の低い端末向けの代替手段として，遠隔描画~\cite{tigas2026} がある．これは，サーバが視聴者ごとの視点を描画し，通常の映像として送信する方式である．視聴者が $N$ 人のライブ配信では，フレームごとに $N$ 回の描画と符号化が必要となり，CDN やマルチキャストで共有できない $N$ 本の個別の配信が生じる．
+
+視聴者の視点は，往復遅延の分だけ前に報告された頭部姿勢に基づいて描画される．ヘッドセットは現在の姿勢の映像を表示しなければならないため，実用的なシステムでは色とともに深度を送信し，端末側で再投影する~\cite{lee2015outatime,gao2025xrgo,hladky2022quadstream}．端末がいずれにせよ再投影を行うのであれば，その元となる視点をその視聴者のために描画する必要はない．近い姿勢で描画した視点を用いても，追加の損失は小さい可能性がある．そこで本研究では，\emph{共有アンカー視点}を提案する（図~\ref{fig:sys}）．サーバは，視聴者が報告した位置に $k$-means を適用して決めた姿勢で，$K$ 本のアンカー視点を深度つきで描画する．$N$ が増えても $K$ は一定である．各端末は最も近いアンカーに対して，視聴者ごとの遠隔描画とまったく同じ処理を行う．
+
+まず，この種の方式で一般的な評価方法として，場面中心を注視し，往復遅延の間に頭部がわずかにずれる模擬視聴者を用いると，本方式は有効に機能する．符号化なしの場合，サーバの描画回数を 1/32 にしても，損失は 1\,dB 未満である．次に，VR で記録された実際の 6 自由度の頭部運動~\cite{ding2025eyenavgs} を再生すると，結果は変わる．本研究の貢献は次の三点である．
+\begin{itemize}
+\item 共有アンカー方式の提案．ガウシアンの場面では，カメラリグと異なりアンカーを自由に配置できる．最も近い先行の配置法~\cite{ren2015anchor} を簡略化して適用した手法と比較する．
+\item 実際の頭部運動を用いた評価．視点を共有できるかどうかを決めるのは，視聴者がどこに立つかではなく\emph{どこを見るか}であり，そのため広角（魚眼）のアンカーが必要となることを示す．
+\item 実際の符号化で測定したトレードオフ．サーバの描画回数が減る代わりに，1 人あたりのビットレートが増加する．また，歩き回る視聴者には着席の視聴者より多くのアンカーが必要となる．
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, box/.style={draw, rounded corners=2pt, align=center, minimum height=6.5mm, inner sep=2pt, fill=#1}, box/.default=white, ar/.style={-{Latex[length=1.6mm]}, thick}]
+\node[box=gray!12, text width=15mm] (gs) {動的 GS 場面\\（サーバ）};
+\node[box=blue!8, text width=21mm, right=3mm of gs] (pl) {報告された姿勢に\\$k$-means\\$\rightarrow$ $K$ 本のアンカー};
+\node[box=blue!8, text width=19mm, right=3mm of pl] (rd) {色＋深度を描画\\（魚眼），HEVC\\（$K$ 本）};
+\node[box=orange!12, text width=19mm, below=7mm of rd] (cl) {端末：最寄りの\\アンカーを現在の\\姿勢へ再投影};
+\node[box=gray!12, text width=17mm, left=4mm of cl, xshift=-18mm] (vw) {$N$ 人の視聴者\\（スマホ，HMD）};
+\draw[ar] (gs) -- (pl); \draw[ar] (pl) -- (rd); \draw[ar] (rd) -- node[right, align=left]{共有\\（CDN）} (cl);
+\draw[ar] (cl) -- node[above]{表示} (vw); \draw[ar] (vw.north) |- node[pos=0.5, left, align=right]{報告する\\頭部姿勢} ([yshift=-3mm]pl.south) -- (pl.south);
+\end{tikzpicture}
+\caption{共有アンカー視点の概要．視聴者ごとの遠隔描画は，各視聴者の報告姿勢に 1 本ずつアンカーを置いた $K{=}N$ の特殊な場合に相当する．}
+\label{fig:sys}
+\end{figure}
+
+\section{関連研究}
+\textbf{遠隔描画と再投影．} TIGAS~\cite{tigas2026} は，利用者ごとに描画した 3DGS の映像を処理能力の低い端末へ配信する．Outatime~\cite{lee2015outatime} と XRgo~\cite{gao2025xrgo} は，深度を送信して端末側で再投影し，遅延を隠す．QuadStream~\cite{hladky2022quadstream} は，穴の少ない再投影のために代理幾何を送信する．いずれも 1 回の描画で 1 人の利用者に対応する．
+\textbf{利用者間の共有．} MuV2~\cite{liu2024muv2} は，サーバで変換した体積映像の 2D 視点を 30 人以上の利用者で共有する．Hu ら~\cite{hu2021multiuser} は，エッジサーバ上で複数の利用者のために視点を補間する．MUVR~\cite{li2018muvr} と Coterie~\cite{meng2020coterie} は，多人数参加型のモバイル VR において，ある利用者のために描画したフレーム，あるいは近い位置で描画したフレームを他の利用者に再利用する．これに対して本研究は，視聴者の位置から深度つきの共有視点を配置し，記録された頭部運動のもとで検証する．
+\textbf{アンカーの選択．} 最も関連が深いのは，協調型自由視点映像におけるアンカー視点の割り当て~\cite{ren2015anchor} である．この手法は，利用者の仮想視点の位置に基づき，どの\emph{撮影済み}カメラの視点を取得するかを選ぶ．参照視点をネットワーク内で合成する研究~\cite{toni2016innetwork} もある．いずれもカメラリグを前提としているが，ガウシアンの場面であればアンカーを任意の位置で描画できる．MPEG immersive video~\cite{boyce2021miv} は，固定された元カメラの複数視点を深度つきで符号化し，端末側で視点を合成する．
+\textbf{頭部運動．} EyeNavGS~\cite{ding2025eyenavgs} は，VR 内で 3DGS の場面を歩き回る利用者の 6 自由度の頭部運動と視線を記録している．本研究ではこれを用いて視聴者を動かす．
+\textbf{場面そのものの配信．} ガウシアン自体を配信する方式~\cite{siekkinen2026proxies} では，ビットレートと端末の負荷は増えるが，各端末が視点を完全に自由に選べる．これは本研究と相補的な関係にある．
+
+\section{手法}
+\textbf{アンカー．} 視聴者は頭部姿勢を定期的に報告する．サーバは報告された位置を $k$-means で $K$ 個のクラスタに分け，各重心に場面中心を向くアンカーを 1 本ずつ配置する．そして，色と期待深度 $\mathrm{E}[z]$（ガウシアンの深度を不透明度で重みづけした平均）を描画し，HEVC の 2 本のストリーム（色と，輝度チャネルに 8 bit で量子化した逆深度）として符号化する．8 bit としたのは，ブラウザの映像経路が 1 チャネルあたり 8 bit で映像を渡すためである．視聴者は，報告した位置に最も近いアンカーを受信する．
+\textbf{画角．} \emph{ピンホール}のアンカーは視聴者と同じ焦点距離をもち，四辺に 64\,px の余白を設ける（676$\times$507 の視点に対して 804$\times$635）．\emph{魚眼}のアンカーは 170$^\circ\times$140$^\circ$ の等距離射影であり，中心の焦点距離を視聴者と同じにする（1084$\times$894）．これはラスタライザ~\cite{ye2025gsplat} で直接描画する．ガウシアンが存在しない領域（不透明度 $<$ 0.5）では深度を遠方に設定し，何もない背景が手前を遮らないようにする．
+\textbf{端末．} 端末は表示するフレームごとに，アンカーの深度を現在の姿勢へ前方投影し，投影後の深度に沿ってアンカーの色を取得する．そして，アンカーの深度と一致する画素のみを残す（許容誤差は 1\,\% とし，深度の段差では局所的な深度の幅を加える）．残った穴は push-pull 法で埋める．再投影を伴う視聴者ごとの描画は，同一の端末処理で $K{=}N$ とした場合に相当する．
+\textbf{コスト．} フレームあたりのサーバの描画と符号化は，$N$ 回から $K$ 回に減る．視聴者 1 人あたりのビットレートはアンカー 1 本分である．サーバからの送信は，$N$ 本のユニキャストではなく，CDN やマルチキャストで共有できる $K$ 本となる．
+
+\section{模擬視聴者による評価}
+\textbf{設定．} Neural 3D Video~\cite{li2022n3dv}（CC BY-NC 4.0）の 5 場面（cook\_spinach，flame\_steak，cut\_roasted\_beef，sear\_steak，coffee\_martini；676$\times$507）の動的 3DGS と，ピンホールのアンカーを用いる．撮影カメラの $x$--$y$ 方向の範囲の対角長を $s$ とする．視聴者は三つの席（重み 0.6/0.3/0.1）の周囲に，軸ごとの標準偏差を $s$ の 3\,\% として配置し，約 3$^\circ$ の揺らぎをもって場面中心を注視させる．姿勢を報告してから映像を見るまでの間に，各視聴者の頭部は，軸ごとの標準偏差 $d{=}$ $s$ の 1--4\,\% の正規分布に従って\emph{ずれる}．ずれの長さの平均は \N{driftF}$d$ であり，$s{=}$\N{rigM}\,m の場合は \N{driftCmLo}--\N{driftCmHi}\,cm に相当する（実際の頭部では中央値 \N{tMove50}\,cm，上位 10\,\% で \N{tMove90}\,cm．第~\ref{sec:real} 節）．各視聴者群のうち 16 人を 4 フレーム（符号化ありでは 1 秒区間の 10 フレーム）で評価する．正解画像には，視聴者の現在の姿勢で描画したガウシアンの場面を用いる．したがって PSNR は，ガウシアンモデル自体の品質ではなく，配信によって失われる分を測る．符号化には x265（preset fast）を用い，色は crf 22/28/34，深度は crf$-$6 とする．
+
+\begin{table}[t]
+\centering
+\caption{模擬視聴者，符号化あり，視聴者 $N{=}64$ 人（5 場面の平均）．視聴者ごとの映像は報告姿勢で描画し，端末が現在の姿勢へ再投影する．アンカーは視聴者間で共有する．$^\dagger$遅延なしで現在の姿勢を描画したもの（色のみ，余白なし）．実現できないため，上限として示す．}
+\label{tab:coded}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\input{gen/tab_coded_ja.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{模擬視聴者，視聴者数の影響．符号化なし，ずれ 2\,\%（PSNR，dB，5 場面の平均）．フレームごとの描画回数は，視聴者ごとの描画では $N$ 回，アンカーでは $K$ 回である．}
+\label{tab:scale}
+\scriptsize\setlength{\tabcolsep}{4pt}
+\input{gen/tab_scale_ja.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{模擬視聴者，アンカーの配置．$N{=}256$，符号化なし，ずれ 2\,\%（PSNR，dB，5 場面の平均．差は平均 $\pm$ 95\,\% 信頼区間であり，全フレーム・全場面に共通する評価対象の 16 人についてブートストラップ法で求めた）．格子：リグの範囲に対する $k$-means．リグ：撮影カメラの最遠点選択．Ren 型：\cite{ren2015anchor} を距離のみで簡略化して適用したもので，利用者の位置に $k$-medoids を適用して撮影カメラを選ぶ．視聴者 1 人にアンカー 1 本を割り当て，取得や切り替えのコストは考慮しない．視聴者ごとの描画：\N{pvrCam} / \N{pvrFree}\,dB．}
+\label{tab:place}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\input{gen/tab_place_ja.tex}
+\end{table}
+
+\textbf{結果．} 符号化ありの場合（表~\ref{tab:coded}），共有アンカーの 1 人あたりのビットレートは視聴者ごとの映像と同等であり（crf 28 で \N{rateAc28} 対 \N{ratePvrc28}\,Mb/s），視聴者 64 人に対して $K{=}32$ とすると，ずれ 2\,\% で \N{gapK32c28}\,dB 低い．サーバの送信量は，共有の 32 本で \N{egressA32}\,Mb/s，ユニキャストで \N{egressPvr64}\,Mb/s である．$K$ を固定すると，視聴者が 64 人から 1024 人に増えても画質は低下しない（表~\ref{tab:scale}）．$K{=}32$ は \N{scaleK32lo}--\N{scaleK32hi}\,dB にとどまり，$N{=}1024$ で視聴者ごとの描画より \N{scaleGap32}\,dB 低い．配置の方法も結果に影響する（表~\ref{tab:place}）．撮影カメラから選ぶ Ren 型と比べると，席がカメラと重なる場合は差が信頼区間の範囲内にあり（$K{=}$4--16 で \N{renCamLo} から \N{renCamHi}\,dB），視聴者が別の場所にいる場合は \N{renFreeLo}--\N{renFreeHi}\,dB 上回る．ずれが大きくなると，どちらの方式も急速に低下し（視聴者ごと：ずれ 1，4，8\,\% で \N{pvrD1}，\N{pvrD4}，\N{pvrD8}\,dB），8\,\% では両者がほぼ同じ値に近づく（アンカー \N{aD8}\,dB）．すなわち，アンカーはサーバの処理を減らすが，遅延をよりよく隠すわけではない．
+
+\section{実際の頭部運動による評価}
+\label{sec:real}
+\textbf{記録．} EyeNavGS~\cite{ding2025eyenavgs}（Rutgers 分，Apache-2.0）には，\N{tUsers} 人が 12 の静的な 3DGS 場面を自由に歩いた記録が \N{tN} 本含まれる（Meta Quest Pro，各約 \N{tLen} 秒）．150\,ms の往復遅延の間に，頭部は \N{tMove50}\,cm 移動し（中央値．上位 10\,\% では \N{tMove90}\,cm），\N{tTurn50}$^\circ$ 回転する（\N{tTurn90}$^\circ$．上位 1\,\% では \N{tTurn99}$^\circ$）．
+\textbf{当てはめ．} 記録は本研究の場面で取得されたものではない．そこで，各記録の頭部運動を開始時点からの相対値とし，ランダムに配置した三つの席のいずれかから再生する（開始時は場面中心を向き，記録上の \N{rigM}\,m を $s$ に対応させる）．\emph{着席}の視聴者は回転をそのまま用い，位置は席から 15\,cm 以内に制限する．\emph{歩行}の視聴者は記録全体を用い，位置を，リグの範囲を $s$ の 25\,\% だけ広げた箱の内部に制限する．各時刻において，\N{rWclipLo}--\N{rWclipHi}\,\% の視聴者がこの制限を受ける．記録中の利用者は場面全体を見て回り，舞台から視線をそらすことが多かった．そのため，舞台から 30$^\circ$ 以内を向いている視聴者のみを評価対象とし（着席では視聴者・時刻の組の \N{rSelig}\,\%），60$^\circ$ 以内を向いている視聴者（264 人中約 \N{rSplace} 人）からアンカーを配置する．各場面の視聴者は記録 1 本につき 1 人の計 264 人であり，4 時刻のそれぞれで 24 人を評価する．これは 5 場面で計 \N{rSn} 視聴者フレームとなり，方式間で対応をとって比較する．往復遅延は 150\,ms とし，アンカーは報告姿勢に基づいて配置する．$\pm$ は 95\,\% 信頼区間を表し，時刻と場面をまたいで繰り返し現れる視聴者（記録）を単位とするブートストラップ法で求めた．
+
+\begin{table}[t]
+\centering
+\caption{実際の頭部運動，符号化なし，$N{=}264$（PSNR，dB，5 場面と \N{rSn} 視聴者フレームの平均．下位 10\,\%：10 パーセンタイル）．視聴者ごとの映像は報告姿勢で描画し，現在の姿勢へ再投影する．}
+\label{tab:real}
+\scriptsize\setlength{\tabcolsep}{2.4pt}
+\input{gen/tab_real_ja.tex}
+\end{table}
+
+\textbf{視線方向が結果を決める}（表~\ref{tab:real}）．場面中心を向くピンホールのアンカーは $K{=}32$ で 10\,dB 以上劣り，本数を増やしても改善しない．舞台を向く全視聴者の報告位置に 1 本ずつ置いても，視聴者ごとのピンホール映像より \N{rSgapPinN}$\pm$\N{rSgapPinNci}\,dB（着席），\N{rWgapPinN}$\pm$\N{rWgapPinNci}\,dB（歩行）低い．このアンカーは視聴者ごとの映像と同じ位置にあるが，場面中心を向いているため，視聴者の視線方向から平均 \N{rSangA}$^\circ$ ずれ，余白の範囲を超える．なお，模擬視聴者はアンカーと同様に場面中心を見ていた．一方，視聴者ごとの映像のずれは，主に往復遅延の間の回転（平均 \N{rSangPv}$^\circ$）による．余白を広げても改善しない．\N{rotMG}\,px の余白をもつピンホールの視点を 30$^\circ$ 回転させて再投影すると \N{rotPin30}\,dB，170$^\circ$ の魚眼では \N{rotFish30}\,dB となる（cook\_spinach，回転のみ．回転なしではそれぞれ \N{rotPin0}，\N{rotFish0}\,dB）．位置と視線方向に $k$-means を適用して向きを決めたピンホールのアンカーも，$K{=}64$ で \N{poseGap64}\,dB 劣り，視聴者 1 人に 1 本を割り当てて初めて追いついた（cook\_spinach）．魚眼アンカーを用いると，着席の視聴者では視聴者ごとのピンホール映像より $K{=}32$ で \N{rSgapPin32}$\pm$\N{rSgapPin32ci}\,dB，$K{=}64$ で \N{rSgapPin64}$\pm$\N{rSgapPin64ci}\,dB 低いが，下位 10\,\% のフレームではむしろ高い（\N{rSaF32P} 対 \N{rSpvPinP}\,dB）．これは，視聴者ごとのピンホール映像には，往復遅延の間に振り向いた先の領域が含まれないためである．歩行の視聴者はリグ全体に散らばるため，同じ損失に抑えるにはより多くのアンカーが必要となる．$K{=}32$ では \N{rWgapPin32}$\pm$\N{rWgapPin32ci}\,dB 低く，$K{=}64$ では着席と同様に，\N{rWgapPin64}$\pm$\N{rWgapPin64ci}\,dB 低いが下位 10\,\% は高い（\N{rWaF64P} 対 \N{rWpvPinP}\,dB）．ただし，264 人のうち舞台を向くのは約 \N{rSplace} 人（着席），\N{rWplace} 人（歩行）にすぎない．そのため 64 本では，そうした視聴者 1 人に 1 本を割り当てる場合と比べて，描画回数はあまり減らない．
+\textbf{視聴者ごとの魚眼映像．} 副次的な結果として，各視聴者専用の映像を魚眼で描画すると，下位 10\,\% の画質が着席で \N{rSpvPinP} から \N{rSpvFishP}\,dB，歩行で \N{rWpvPinP} から \N{rWpvFishP}\,dB に向上する．一方，平均は低下する（着席で \N{rSpvFish} 対 \N{rSpvPin}\,dB）．これは，等距離射影の魚眼では，中心から離れると視聴者のピンホール視点より画素が少なくなるためである．中心の解像度を 1.4 倍（\N{s14W}$\times$\N{s14H}）にすると平均も向上し（cook\_spinach，$N{=}1056$：\N{s14Pv} 対 \N{nkPvPin}\,dB），32 本の魚眼アンカーは \N{s14A32}\,dB に達する．
+\textbf{視聴者数の増加．} 各記録を開始時刻をずらして 4 回ずつ用いると（$N{=}1056$，cook\_spinach，舞台を向くのは約 \N{nkPlace} 人），32 本の魚眼アンカーは \N{nkA32}\,dB となり，264 人の場合（\N{spA32}\,dB）と同等である．したがって，サーバの描画の削減効果は $N$ とともに大きくなる．描画回数は，視聴者 1 人に 1 本の場合の 1/\N{nkRenX}，舞台を向く視聴者 1 人に 1 本の場合の 1/\N{nkRenPlace} である．符号化すると（crf 28，深度は半分の解像度），視聴者ごとのピンホール映像より \N{nkcGap32}$\pm$\N{nkcGap32ci}\,dB 低い（\N{nkcA32} 対 \N{nkcPv}\,dB）．この人数の歩行の視聴者は検証していない．
+
+\begin{table}[t]
+\centering
+\caption{実際の頭部運動，着席，符号化あり（x265 crf 28．深度はすべて半分の解像度で crf 22），$N{=}264$，PSNR（dB），5 場面の平均．Mb/s：1 人あたりの色＋深度，8 フレーム区間．区間が短いため，いずれのレートも大きめに出る．}
+\label{tab:realc}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\input{gen/tab_realc_ja.tex}
+\end{table}
+
+\textbf{代償は帯域である}（表~\ref{tab:realc}）．魚眼アンカーはピンホールのアンカーの \N{fishPixX} 倍の画素をもち，周辺部の深度の細部もはるかに多い．深度を半分の解像度（2$\times$2 の各区画で最も手前の面）で符号化しても，どちらの画質も低下しない．視聴者ごとのピンホール映像は \N{cPvPinFull} から \N{cPvPin}\,dB，\N{cPvPinFullR} から \N{cPvPinR}\,Mb/s となり，魚眼アンカーは \N{dhFull} から \N{dhHalf}\,dB で，深度のレートは半減する（\N{dhRfull} から \N{dhRhalf}\,Mb/s，cook\_spinach，$N{=}1056$）．以下では全方式でこの設定を用いる．このとき 1 秒区間・crf 28 で，ピンホールの映像は \N{ratePinLo}--\N{ratePinHi}\,Mb/s，魚眼の映像は \N{rateFishLo}--\N{rateFishHi}\,Mb/s（うち \N{rateFishDepth}\,\% が深度）を要し，約 \N{rateFishX} 倍となる．符号化ありの場合，32 本の魚眼アンカーは視聴者ごとのピンホール映像より平均で \N{cGap32}$\pm$\N{cGap32ci}\,dB 低い．64 本では平均で \N{cGap64}$\pm$\N{cGap64ci}\,dB 低いが，下位 10\,\% ではむしろ高い（\N{cAF64P} 対 \N{cPvPinP}\,dB）．表~\ref{tab:realc} の短い区間では，1 人あたりのビットレートは視聴者ごとのピンホール映像の \N{cRateX} 倍である．ただし，下位 10\,\% で上回るのは，視聴者ごとの\emph{ピンホール}映像と比べた場合に限られる．視聴者ごとの魚眼映像は，同程度のレートで，平均・下位 10\,\% ともに 64 本のアンカーより高い．つまり帯域の増加は共有ではなく魚眼に起因し，共有によって得られるのはサーバの描画の削減のみである．
+
+\textbf{端末とサーバのコスト．} iPhone 15 Plus（Safari，WebGL2）上で，804$\times$636 のピンホールのアンカー 1 本をメッシュとして 676$\times$507 の視点へ再投影すると，フレーム時間は \N{dWarpOne}\,ms（セッションごとの平均の中央値）であり，画面の 60\,Hz に相当する．1 フレームに 4 回再投影しても \N{dWarpFour}\,ms であった．なお，同じ端末で 12 万個のガウシアンからなる場面を描画すると，1 回あたり約 \N{dGSper}\,ms を要する．サーバ（RTX 3060 Ti）では，ピンホールのアンカー 1 本の描画に \N{sRender}\,ms を要し，GPU 1 枚で 33\,ms のフレームあたり約 \N{sRenderViews} 視点を描画できる．NVENC は 1 本を \N{sNvenc}\,fps 以上で符号化する．1024 人の視点をすべて 30\,fps で描画するにはこの GPU が約 \N{gpuPvr1024} 枚必要であるが，アンカー 32 本であれば \N{gpuA32} 枚で済む．これらはピンホールのアンカーの値であり，符号化の時間は含まない．魚眼アンカー（画素数は \N{fishPixX} 倍）の処理時間は，端末でもサーバでも測定していない．
+
+\textbf{効果のなかった工夫．}
+\begin{itemize}
+\item \emph{画素ごとの深度のばらつきを表す地図}を送ってアンカーの重みづけに用いると，アンカー 1 本あたり \N{sigMbps}\,Mb/s と色（\N{colMbps}）より多くを要し，向上は \N{sigGain}\,dB にとどまった．
+\item \emph{最寄りの 2 本のアンカーの合成}（ピンホールのアンカー，cook\_spinach，$K{=}16$ と 32，crf 28）では，ビットレートが \N{blendRateX} 倍になり，向上は \N{blendGainLo}--\N{blendGainHi}\,dB であった．2 本目を送るより，アンカーの本数を増やすほうが効果的である．
+\item 実際の回転のもとでの，\emph{ピンホールのアンカーの余白の拡大と姿勢に基づくクラスタリング}（前述）．
+\item \emph{背景の深度を遠方に設定すること}は，魚眼の深度のレートを下げなかった．170$^\circ$ の視野には撮影時に再構成されていない周辺部が含まれ，そこにある針状のガウシアンが深度の細部の大半を占めるためである．
+\end{itemize}
+
+\textbf{限界．} 頭部運動の記録は別の静的な場面において，演目を視聴するのではなく場面を見て回る利用者から取得されたものである．本研究ではこれを席からの相対値として再生し，舞台を向く視聴者のみを評価した．また，着席は位置の制限によって模擬し，歩行の位置はリグの範囲内に制限した．設計パラメータ（魚眼の大きさ，深度の許容誤差，向きの制限）は cook\_spinach で調整しており，この場面も評価に含まれる．評価の正解には撮影映像ではなくガウシアンの場面を用いた．端末の穴埋めは単純な方法であり，ネットワークは固定の往復遅延としてのみ扱った．
+
+\section{おわりに}
+ガウシアン・スプラッティング配信を多数の視聴者が視聴する場合，サーバは視聴者ごとに 1 視点を描画する代わりに，一定数の共有アンカー視点を描画することができる．模擬視聴者では，この方式はほとんど代償なく機能するように見える．しかし実際の頭部運動では，視聴者は場面中心を向くピンホールのアンカーが覆わない方向を見るため，広角のアンカーが必要となり，方式はトレードオフを伴うものとなる．符号化ありの場合，着席の視聴者 264 人に 64 本の魚眼アンカーを用いると平均で \N{cGap64}\,dB 低下するが，最悪側の画質は視聴者ごとのピンホール映像より向上する．1 場面で 1056 人に 32 本を用いると，描画回数は 1/\N{nkRenX} となり，画質は \N{nkcGap32}\,dB 低下する．いずれの場合も，1 人あたりのビットレートは数倍となる．歩き回る視聴者では，同じ損失に抑えるためにより多くのアンカーが必要である．また，視聴者ごとの映像も，広い画角にすることで最悪側の画質が向上する．多人数向けの配信方式は，実際の頭部運動を用いて評価すべきである．
+
+\section*{生成AIの利用について}
+本研究では，研究の支援を目的として生成AI（Claude (Anthropic)）を使用した．使用した範囲は，(1) 原稿の一部の作成と推敲，(2) コードの一部の作成と確認，(3) 本文の一部の日英翻訳である．AIの出力（コードおよび参考文献を含む）はすべて著者が確認・修正しており，本論文の内容に対する責任はすべて著者が負う．
+
+\input{bib.tex}
+\end{document}

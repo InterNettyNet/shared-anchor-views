@@ -1,0 +1,140 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{newtxtext,newtxmath}
+\usepackage{graphicx,amsmath,booktabs,xcolor,tikz,microtype}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Shared Anchor Views for Many Viewers of a Gaussian Splatting Stream: How Real Head Motion Changes the Result}, pdfauthor={Konosuke Yamasaki}}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\urlstyle{same}
+\newcommand{\doi}[1]{doi:~\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\newcommand{\arxiv}[1]{arXiv:~\href{https://arxiv.org/abs/#1}{\nolinkurl{#1}}}
+\input{gen/numbers.tex}
+
+\begin{document}
+\title{Shared Anchor Views for Many Viewers of a Gaussian Splatting Stream: How Real Head Motion Changes the Result}
+\author{\IEEEauthorblockN{Konosuke Yamasaki}\IEEEauthorblockA{School of Game Development and Extended Reality, Asia Pacific University of Technology \& Innovation\\Kuala Lumpur, Malaysia \quad konosukemsaki@gmail.com}}
+\maketitle
+
+\begin{abstract}
+Remote rendering lets thin clients watch dynamic 3D Gaussian splatting content. A server renders each viewer's view and streams it as video, so server work grows with the number of viewers. The stream arrives a round trip late, so the client reprojects it to its current head pose anyway. The view therefore need not be rendered for that viewer. We let the server render a fixed number $K$ of shared anchor views with depth. The anchors are placed by $k$-means on the viewers' reported head positions, and each client warps its nearest anchor. With a synthetic audience on five Neural 3D Video scenes, the idea looks almost free. Uncoded, 32 anchors stay within \N{scaleGap32}\,dB of per-viewer rendering for 1024 viewers. Coded, for 64 viewers, they lose \N{gapK32c28}\,dB at the same bitrate per viewer. Replaying \N{tN} real head-motion traces of \N{tUsers} users changes this. Viewers look \N{rSangA}$^\circ$ (mean) away from the direction of a centre-facing anchor. So pinhole anchors fall more than 10\,dB behind, even when placed at the seated viewers' own positions. Fisheye anchors (170$^\circ$) recover most of it. With HEVC coding and 264 seated viewers (about \N{rSplace} facing the stage), 64 fisheye anchors are \N{cGap64}\,dB below per-viewer pinhole streams on average. They are better in the worst 10\,\% of frames (\N{cAF64P} vs.\ \N{cPvPinP}\,dB). In one scene with 1056 viewers, 32 anchors need \N{nkRenX}$\times$ fewer renders and are \N{nkcGap32}\,dB below. However, a fisheye stream needs about \N{rateFishX}$\times$ the bitrate of a pinhole one, and per-viewer fisheye streams beat the anchors. Walking viewers need more anchors for the same loss. Shared views thus trade server renders for client bandwidth. Multi-viewer schemes need real head rotation to be evaluated. Code: \url{https://github.com/InterNettyNet/shared-anchor-views}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Gaussian splatting, free-viewpoint video, remote rendering, multi-user streaming, head motion, depth-image-based rendering
+\end{IEEEkeywords}
+
+\section{Introduction}
+Dynamic 3D Gaussian splatting (3DGS)~\cite{kerbl2023,luiten2024} renders free-viewpoint video of real scenes in real time on a desktop GPU. Phones and standalone headsets can render only small scenes themselves. Streaming the Gaussians costs tens of megabits per second. A thin-client alternative is remote rendering~\cite{tigas2026}. The server renders the view of each viewer and sends it as ordinary video. For a live event with $N$ viewers, this costs $N$ renders and $N$ encodes per frame. It also needs $N$ different streams, which a content delivery network or multicast cannot share.
+
+Each view is rendered for the head pose that the viewer reported a round trip ago. A headset must show the current pose. So practical systems send depth with the colour and reproject on the client~\cite{lee2015outatime,gao2025xrgo,hladky2022quadstream}. If the client warps anyway, the view it warps need not be rendered for it. A view rendered for a nearby pose may lose only a little more. We propose \emph{shared anchor views} (Fig.~\ref{fig:sys}). The server renders $K$ anchor views with depth. Their poses are placed by $k$-means on the positions the viewers report, so $K$ stays fixed while $N$ grows. Each client runs exactly the client of per-viewer remote rendering on its nearest anchor.
+
+We first evaluate the scheme in the usual way. A simulated audience looks at the scene centre, and the heads drift slightly during the round trip. Here the scheme works: uncoded, it loses a fraction of a decibel for 32$\times$ fewer server renders. We then replay real 6-DoF head-motion traces recorded in VR~\cite{ding2025eyenavgs}, and the result changes. Our contributions are:
+\begin{itemize}
+\item the shared-anchor scheme. A Gaussian scene allows free anchor placement, which a camera rig does not. We compare it against a simplified adaptation of the closest prior placement method~\cite{ren2015anchor};
+\item an evaluation with real head motion. It shows where viewers \emph{look}, not where they stand, decides if views can be shared. So wide-angle (fisheye) anchors are needed;
+\item the resulting trade-off, measured with real coding: fewer server renders for a higher bitrate per viewer. Walking audiences need more anchors than seated ones.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\scriptsize, box/.style={draw, rounded corners=2pt, align=center, minimum height=6.5mm, inner sep=2pt, fill=#1}, box/.default=white, ar/.style={-{Latex[length=1.6mm]}, thick}]
+\node[box=gray!12, text width=14mm] (gs) {Dynamic GS\\scene (server)};
+\node[box=blue!8, text width=18mm, right=4mm of gs] (pl) {$k$-means on\\reported poses\\$\rightarrow$ $K$ anchors};
+\node[box=blue!8, text width=17mm, right=4mm of pl] (rd) {Render colour +\\depth (fisheye),\\HEVC ($K$ streams)};
+\node[box=orange!12, text width=15mm, below=7mm of rd] (cl) {Client: nearest\\anchor, warp\\to current pose};
+\node[box=gray!12, text width=14mm, left=4mm of cl, xshift=-21mm] (vw) {$N$ viewers\\(phones, HMDs)};
+\draw[ar] (gs) -- (pl); \draw[ar] (pl) -- (rd); \draw[ar] (rd) -- node[right, align=left]{shared\\(CDN)} (cl);
+\draw[ar] (cl) -- node[above]{display} (vw); \draw[ar] (vw.north) |- node[pos=0.5, left, align=right]{reported\\head pose} ([yshift=-3mm]pl.south) -- (pl.south);
+\end{tikzpicture}
+\caption{Shared anchor views. Per-viewer remote rendering is the special case $K{=}N$, with one anchor at each viewer's reported pose.}
+\label{fig:sys}
+\end{figure}
+
+\section{Related Work}
+\textbf{Remote rendering and reprojection.} TIGAS~\cite{tigas2026} streams per-user 3DGS renders to thin clients. Outatime~\cite{lee2015outatime} and XRgo~\cite{gao2025xrgo} send depth and reproject on the client to hide latency. QuadStream~\cite{hladky2022quadstream} sends a proxy geometry that reprojects with fewer holes. All of them serve one user per render.
+\textbf{Sharing across users.} MuV2~\cite{liu2024muv2} shares server-transcoded 2D views of volumetric video among more than 30 users. Hu \emph{et al.}~\cite{hu2021multiuser} interpolate views on an edge server for several users. MUVR~\cite{li2018muvr} and Coterie~\cite{meng2020coterie} target multiplayer mobile VR. They reuse frames rendered for one player, or at a nearby position, for other players. We instead place shared views with depth from the audience's positions, and we test them under recorded head motion.
+\textbf{Anchor selection.} The closest work is anchor view allocation for collaborative free-viewpoint video~\cite{ren2015anchor}. It chooses which \emph{captured} camera views to fetch from the users' virtual-view positions. Another is in-network synthesis of reference views~\cite{toni2016innetwork}. Both work on a camera rig; with a Gaussian scene, the anchors can be rendered anywhere. MPEG immersive video~\cite{boyce2021miv} codes several views with depth from fixed source cameras for client-side synthesis.
+\textbf{Head motion.} EyeNavGS~\cite{ding2025eyenavgs} records 6-DoF head and gaze traces of users walking through 3DGS scenes in VR. We use it to drive our audiences.
+\textbf{Sending the scene.} Streaming the Gaussians themselves~\cite{siekkinen2026proxies} gives every client full freedom of view at a higher bitrate and client cost. It is complementary.
+
+\section{Method}
+\textbf{Anchors.} Viewers report their head pose periodically. The server clusters the reported positions into $K$ groups with $k$-means and places one anchor at each centroid, looking at the scene centre. It renders colour and expected depth $\mathrm{E}[z]$ (alpha-weighted mean of the Gaussians' depths). It encodes them as two HEVC streams: colour, and inverse depth quantised to 8 bits in the luma channel. This is because a browser's video path delivers 8 bits per channel. A viewer subscribes to the anchor nearest its reported position.
+\textbf{Field of view.} A \emph{pinhole} anchor has the viewer's focal length and a 64\,px margin on every side (804$\times$635 for a 676$\times$507 view). A \emph{fisheye} anchor is an equidistant fisheye of 170$^\circ\times$140$^\circ$. It has the viewer's focal length at its centre (1084$\times$894), and the rasteriser~\cite{ye2025gsplat} renders it directly. Where it sees no Gaussians (alpha $<$ 0.5), its depth is set far. Then empty background does not occlude.
+\textbf{Client.} For every displayed frame, the client forward-splats the anchor's depth to its current pose. It samples the anchor colour along the warped depth. It keeps a pixel only where the anchor depth agrees (tolerance 1\,\% plus the local depth range at depth edges). Holes are filled by push-pull. Per-viewer rendering with reprojection uses the identical client with $K{=}N$.
+\textbf{Cost.} Server renders and encodes per frame: $K$ instead of $N$. Bitrate per viewer: one anchor stream. Egress: $K$ streams that a CDN or multicast can share, instead of $N$ unicast streams.
+
+\section{Synthetic audience}
+\textbf{Setup.} We use the dynamic 3DGS streams of five Neural 3D Video scenes~\cite{li2022n3dv} (CC BY-NC 4.0; cook\_spinach, flame\_steak, cut\_roasted\_beef, sear\_steak, coffee\_martini; 676$\times$507) and pinhole anchors. Let $s$ be the diagonal of the capture cameras' $x$--$y$ extent. Viewers sit around three seats (weights 0.6/0.3/0.1; per-axis s.d.\ 3\,\% of $s$). They look at the scene centre with about 3$^\circ$ of jitter. Between reporting its pose and seeing a frame, each head moves by a Gaussian \emph{drift}. Its per-axis s.d.\ is $d{=}$1--4\,\% of $s$, and its mean length is \N{driftF}$d$. This is \N{driftCmLo}--\N{driftCmHi}\,cm for $s{=}$\N{rigM}\,m (real heads: \N{tMove50}\,cm median, \N{tMove90}\,cm 90th percentile, Sec.~\ref{sec:real}). We score 16 viewers per audience on 4 frames (coded: 10 frames of a 1\,s segment). The reference is the Gaussian scene rendered at the viewer's current pose. So PSNR measures what delivery loses, not the quality of the Gaussian model. Coding: x265 (preset fast), colour at crf 22/28/34, depth at crf$-$6.
+
+\begin{table}[t]
+\centering
+\caption{Synthetic audience, coded, $N{=}64$ viewers (mean over 5 scenes). Per-viewer streams are rendered at the reported pose, and the client warps them to the current pose. Anchors are shared. $^\dagger$Rendered at the current pose with no latency, colour only and without margin. It is not realisable and is shown as a bound.}
+\label{tab:coded}
+\scriptsize\setlength{\tabcolsep}{3.5pt}
+\input{gen/tab_coded_en.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Synthetic audience, size, uncoded, 2\,\% drift (PSNR, dB, mean over 5 scenes). Per-viewer rendering needs $N$ renders per frame; anchors need $K$.}
+\label{tab:scale}
+\scriptsize\setlength{\tabcolsep}{4pt}
+\input{gen/tab_scale_en.tex}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Synthetic audience, anchor placement, $N{=}256$, uncoded, 2\,\% drift (PSNR, dB, mean over 5 scenes). Difference: mean $\pm$ 95\,\% CI, from a bootstrap over the 16 scored viewers, who recur in all frames and scenes. Grid: $k$-means of the rig's box. Rig: farthest-point capture cameras. Ren-style: a simplified, distance-based adaptation of~\cite{ren2015anchor}. It chooses capture cameras by $k$-medoids on the users' positions. Each viewer uses one anchor, with no access or switching costs. Per-viewer rendering: \N{pvrCam} / \N{pvrFree}\,dB.}
+\label{tab:place}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\input{gen/tab_place_en.tex}
+\end{table}
+
+\textbf{Results.} With coding (Table~\ref{tab:coded}), shared anchors use the same bitrate per viewer as per-viewer streams (\N{rateAc28} vs.\ \N{ratePvrc28}\,Mb/s at crf 28). With $K{=}32$ for 64 viewers (2\,\% drift), they are \N{gapK32c28}\,dB below them. Server egress is \N{egressA32}\,Mb/s for 32 shared streams, against \N{egressPvr64}\,Mb/s of unicast. With $K$ fixed, quality does not fall as the audience grows from 64 to 1024 (Table~\ref{tab:scale}). $K{=}32$ stays at \N{scaleK32lo}--\N{scaleK32hi}\,dB, \N{scaleGap32}\,dB below per-viewer rendering at $N{=}1024$. Placement matters (Table~\ref{tab:place}). Against the Ren-style choice among capture cameras, ours is within the confidence interval when the seats coincide with cameras (\N{renCamLo} to \N{renCamHi}\,dB at $K{=}$4--16). It is ahead by \N{renFreeLo} to \N{renFreeHi}\,dB when the audience is elsewhere. Both methods lose quickly with drift (per-viewer: \N{pvrD1}, \N{pvrD4}, \N{pvrD8}\,dB at 1, 4, 8\,\%) and converge at large drift (8\,\%: anchors \N{aD8}\,dB). Anchors save server work but do not hide latency better.
+
+\section{Real head motion}
+\label{sec:real}
+\textbf{Traces.} EyeNavGS~\cite{ding2025eyenavgs} (Rutgers part, Apache-2.0) has \N{tN} traces of \N{tUsers} users (Meta Quest Pro, about \N{tLen}\,s each). The users walk freely through twelve static 3DGS scenes. Within a 150\,ms round trip, the head moves by \N{tMove50}\,cm (median; 90th percentile \N{tMove90}\,cm). It turns by \N{tTurn50}$^\circ$ (\N{tTurn90}$^\circ$; 99th percentile \N{tTurn99}$^\circ$).
+\textbf{Mapping.} The traces come from other scenes. So we replay each trace's head motion relative to its start, from one of three random seats (start facing the scene centre; \N{rigM}\,m in the trace $= s$). \emph{Seated} viewers keep the rotation but stay within 15\,cm of their seat. \emph{Walking} viewers keep the whole trace, clipped to the rig box widened by 25\,\% of $s$. This clips \N{rWclipLo}--\N{rWclipHi}\,\% of them at an instant. The users explored the whole scene and often turned away. So we score a viewer only when it faces within 30$^\circ$ of the stage (\N{rSelig}\,\% of seated viewer-instants). We place anchors from viewers facing within 60$^\circ$ (about \N{rSplace} of 264). Each scene has 264 viewers, one per trace. We score 24 viewers at each of 4 instants: \N{rSn} viewer-frames over 5 scenes, paired across methods. The round trip is 150\,ms; anchors are placed from the reported poses. $\pm$: 95\,\% CI from a bootstrap over viewers (traces), who recur across instants and scenes.
+
+\begin{table}[t]
+\centering
+\caption{Real head motion, uncoded, $N{=}264$ (PSNR, dB, mean over 5 scenes and \N{rSn} viewer-frames; worst 10\,\%: 10th percentile). Per-viewer streams are rendered at the reported pose and warped to the current pose.}
+\label{tab:real}
+\scriptsize\setlength{\tabcolsep}{2.4pt}
+\input{gen/tab_real_en.tex}
+\end{table}
+
+\textbf{Look direction decides} (Table~\ref{tab:real}). Pinhole anchors facing the scene centre lose more than 10\,dB at $K{=}32$, and more anchors do not help. Even with one at the reported position of every viewer facing the stage, they are \N{rSgapPinN}$\pm$\N{rSgapPinNci}\,dB (seated) and \N{rWgapPinN}$\pm$\N{rWgapPinNci}\,dB (walking) below per-viewer pinhole streams. Such an anchor stands where the per-viewer stream is rendered but looks at the scene centre, \N{rSangA}$^\circ$ (mean) away from where the viewer looks, beyond its margin. The synthetic viewers looked at the centre, as the anchors do. The per-viewer stream is off mainly by the rotation within the round trip (\N{rSangPv}$^\circ$ mean). A wider margin does not help. Warping a pinhole view with a \N{rotMG}\,px margin by a 30$^\circ$ yaw gives \N{rotPin30}\,dB; a 170$^\circ$ fisheye gives \N{rotFish30}\,dB (cook\_spinach, pure rotation; unrotated \N{rotPin0} and \N{rotFish0}\,dB). Pinhole anchors pointed by $k$-means on position and look direction were still \N{poseGap64}\,dB behind at $K{=}64$ and caught up only with one per viewer (cook\_spinach). With fisheye anchors, seated viewers lose \N{rSgapPin32}$\pm$\N{rSgapPin32ci}\,dB against per-viewer pinhole streams at $K{=}32$, and \N{rSgapPin64}$\pm$\N{rSgapPin64ci}\,dB at $K{=}64$. But their worst 10\,\% of frames is better (\N{rSaF32P} vs.\ \N{rSpvPinP}\,dB). This is because a per-viewer pinhole stream misses the part of the view turned into during the round trip. Walking viewers spread over the whole rig and need more anchors for the same loss: \N{rWgapPin32}$\pm$\N{rWgapPin32ci}\,dB at $K{=}32$. At $K{=}64$, they lose \N{rWgapPin64}$\pm$\N{rWgapPin64ci}\,dB with a better worst 10\,\% (\N{rWaF64P} vs.\ \N{rWpvPinP}\,dB), as for seated viewers. With 264 viewers, however, only about \N{rSplace} (seated) and \N{rWplace} (walking) face the stage. So 64 anchors save few renders over one per such viewer.
+\textbf{Per-viewer fisheye.} A by-product: rendering each viewer's own stream as a fisheye raises its worst 10\,\%. It rises from \N{rSpvPinP} to \N{rSpvFishP}\,dB (seated) and from \N{rWpvPinP} to \N{rWpvFishP}\,dB (walking). The mean is lower (\N{rSpvFish} vs.\ \N{rSpvPin}\,dB, seated). This is because, away from the centre, the equidistant fisheye has fewer pixels than the viewer's pinhole view. At 1.4$\times$ the centre resolution (\N{s14W}$\times$\N{s14H}), the mean is higher too (cook\_spinach, $N{=}1056$: \N{s14Pv} vs.\ \N{nkPvPin}\,dB). Then 32 fisheye anchors reach \N{s14A32}\,dB.
+\textbf{More viewers.} We reuse each trace four times with different start times ($N{=}1056$, cook\_spinach, about \N{nkPlace} facing the stage). Then 32 fisheye anchors give \N{nkA32}\,dB, as with 264 viewers (\N{spA32}\,dB). So the saving in server renders grows with $N$: \N{nkRenX}$\times$ fewer than one per viewer, and \N{nkRenPlace}$\times$ fewer than one per viewer facing the stage. Coded (crf 28, half-resolution depth), the anchors are \N{nkcGap32}$\pm$\N{nkcGap32ci}\,dB below per-viewer pinhole streams (\N{nkcA32} vs.\ \N{nkcPv}\,dB). Walking audiences of this size were not tested.
+
+\begin{table}[t]
+\centering
+\caption{Real head motion, seated, coded (x265 crf 28; depth crf 22 at half resolution for all), $N{=}264$, PSNR in dB, mean over 5 scenes. Mb/s: colour + depth per viewer in 8-frame segments. These short segments inflate all rates.}
+\label{tab:realc}
+\scriptsize\setlength{\tabcolsep}{3pt}
+\input{gen/tab_realc_en.tex}
+\end{table}
+
+\textbf{The cost is bandwidth} (Table~\ref{tab:realc}). A fisheye anchor has \N{fishPixX}$\times$ the pixels of a pinhole anchor and much more depth detail at its periphery. Coding depth at half resolution (the nearest surface of each 2$\times$2 block) costs no quality for either. Per-viewer pinhole streams go from \N{cPvPinFull} to \N{cPvPin}\,dB and from \N{cPvPinFullR} to \N{cPvPinR}\,Mb/s. Fisheye anchors go from \N{dhFull} to \N{dhHalf}\,dB, and their depth rate is halved (\N{dhRfull} to \N{dhRhalf}\,Mb/s, cook\_spinach, $N{=}1056$). We use it for all methods. In 1\,s segments at crf 28, a pinhole stream then needs \N{ratePinLo}--\N{ratePinHi}\,Mb/s. A fisheye stream needs \N{rateFishLo}--\N{rateFishHi}\,Mb/s (\N{rateFishDepth}\,\% depth), about \N{rateFishX}$\times$ more. With coding, 32 fisheye anchors are \N{cGap32}$\pm$\N{cGap32ci}\,dB below per-viewer pinhole streams on average. With 64, they are \N{cGap64}$\pm$\N{cGap64ci}\,dB below on average and better in the worst 10\,\% (\N{cAF64P} vs.\ \N{cPvPinP}\,dB). In the short segments of Table~\ref{tab:realc}, the bitrate per viewer is \N{cRateX}$\times$ that of per-viewer pinhole streams. The better worst case holds only against per-viewer \emph{pinhole} streams. Per-viewer fisheye streams beat 64 anchors in mean and worst case at a similar rate. So the extra bandwidth comes from the fisheye, not from sharing. Sharing buys server renders only.
+
+\textbf{Client and server cost.} On an iPhone 15 Plus (Safari, WebGL2), warping one 804$\times$636 pinhole anchor, as a mesh, to a 676$\times$507 view takes \N{dWarpOne}\,ms per frame. This is the median over sessions of the mean frame time, and it matches the display's 60\,Hz. Four warps per frame take \N{dWarpFour}\,ms. Rendering a 120k-Gaussian scene on the same phone takes about \N{dGSper}\,ms per draw. On the server (RTX 3060 Ti), one pinhole anchor takes \N{sRender}\,ms to render. So one GPU renders about \N{sRenderViews} views per 33\,ms frame. NVENC encodes one stream at \N{sNvenc}\,fps or more. Rendering every view at 30\,fps for 1024 viewers takes about \N{gpuPvr1024} such GPUs; 32 anchors take \N{gpuA32}. These figures are for pinhole anchors and omit encoding. Fisheye anchors (\N{fishPixX}$\times$ the pixels) were not timed on the phone or the server.
+
+\textbf{What did not help.}
+\begin{itemize}
+\item \emph{Sending a per-pixel depth-spread map} to weight anchors cost \N{sigMbps}\,Mb/s per anchor, more than the colour (\N{colMbps}), for \N{sigGain}\,dB.
+\item \emph{Blending the two nearest anchors} (pinhole, cook\_spinach, $K{=}16$ and 32, crf 28) raised the bitrate \N{blendRateX}$\times$ for \N{blendGainLo}--\N{blendGainHi}\,dB. More anchors are worth more than a second one.
+\item \emph{Larger pinhole margins and pose-clustered pinhole anchors} under real rotation (above).
+\item \emph{Setting the background depth far} did not reduce the fisheye depth rate. The 170$^\circ$ view contains the unreconstructed periphery of the capture. Its needle-like Gaussians carry most of the depth detail.
+\end{itemize}
+
+\textbf{Limitations.} The head traces come from other, static scenes. The users were exploring them, not watching a performance. We replay the traces relative to a seat and score only viewers facing the stage. Seating is simulated by clipping, and walking positions are clipped to the rig box. Design parameters (fisheye size, depth tolerance, facing limits) were tuned on cook\_spinach, which is also evaluated. Quality is scored against the Gaussian scene, not captured video. The client fills disocclusions simply; the network is a fixed round trip.
+
+\section{Conclusion}
+A server can serve many viewers of a Gaussian splatting stream with a fixed number of shared anchor views. It does not need to render one view per viewer. With a synthetic audience, this looks almost free. With real head motion, viewers look in directions that centre-facing pinhole anchors do not cover. Wide-angle anchors are then required, and the scheme becomes a trade-off. With coding, 64 fisheye anchors for 264 seated viewers cost \N{cGap64}\,dB on average and improve the worst case over per-viewer pinhole streams. In one scene, 32 anchors for 1056 viewers cost \N{nkcGap32}\,dB for \N{nkRenX}$\times$ fewer renders. In both cases, the bitrate per viewer is several times higher. Walking audiences need more anchors for the same loss. Per-viewer streams also gain in the worst case from a wide field of view. Multi-viewer streaming schemes should be evaluated with real head motion.
+
+\section*{Declaration of generative AI use}
+I used generative AI tools (Claude (Anthropic)) to support this research. I used them for three tasks: (1) writing and editing parts of the manuscript, (2) writing and checking parts of the code, and (3) translating some parts of the text between Japanese and English. I checked and corrected all AI outputs, including the code and the references. I take full responsibility for the content of this paper.
+
+\input{bib.tex}
+\end{document}
