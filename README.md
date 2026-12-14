@@ -88,7 +88,8 @@ EyeNavGS traces (`ids` in the `real.py` output) for the real-motion results. The
 
 | Item | Use | Licence | In this repository |
 |---|---|---|---|
-| Code, results in `anchors/out/`, paper sources | this work | MIT (`LICENSE`) | yes |
+| Code, results in `anchors/out/` | this work | MIT (`LICENSE`) | yes |
+| Paper (`paper2/`: LaTeX sources, figures, PDFs) | this work | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | yes |
 | Neural 3D Video (Li et al., CVPR 2022) | five scenes for evaluation | CC BY-NC 4.0 (non-commercial) | no (only PSNR and rates measured on it) |
 | EyeNavGS, Rutgers part (Ding et al., ACM MM 2025) | head-motion traces | Apache-2.0 | no (only statistics and results) |
 | gsplat | rasteriser | Apache-2.0 | no (dependency, called, not copied) |

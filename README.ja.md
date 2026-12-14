@@ -73,7 +73,8 @@ iPhone のフレーム時間（`anchors/out/live_reports.jsonl`：ページ、�
 
 | 項目 | 用途 | ライセンス | このリポジトリへの収録 |
 |---|---|---|---|
-| コード、`anchors/out/` の結果、論文のソース | 本研究 | MIT（`LICENSE`） | あり |
+| コード、`anchors/out/` の結果 | 本研究 | MIT（`LICENSE`） | あり |
+| 論文（`paper2/` の LaTeX ソース、図、PDF） | 本研究 | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | あり |
 | Neural 3D Video（Li ら、CVPR 2022） | 評価用の 5 場面 | CC BY-NC 4.0（非商用） | なし（それで測った PSNR とレートのみ） |
 | EyeNavGS の Rutgers 分（Ding ら、ACM MM 2025） | 頭の動きの記録 | Apache-2.0 | なし（統計と結果のみ） |
 | gsplat | ラスタライザ | Apache-2.0 | なし（依存関係。呼び出すだけで複製はしていません） |
